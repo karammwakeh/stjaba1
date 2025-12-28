@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام الملاحة - Vehicle ERT System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0e27;
+            color: white;
+            overflow: hidden;
+        }
+
+        .container {
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #1a1f3a 0%, #2d3561 100%);
+            padding: 20px;
+            border-bottom: 3px solid #00d4ff;
+            box-shadow: 0 4px 20px rgba(0, 212, 255, 0.3);
+        }
+
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .vehicle-info h1 {
+            font-size: 28px;
+            margin-bottom: 5px;
+            color: #00d4ff;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+
+        .vehicle-info p {
+            color: #8892b0;
+            font-size: 14px;
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 24px;
+            background: rgba(0, 212, 255, 0.1);
+            border-radius: 25px;
+            border: 2px solid #00d4ff;
+        }
+
+        .status-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.connected {
+            background: #00ff88;
+            box-shadow: 0 0 20px #00ff88;
+        }
+
+        .status-dot.disconnected {
+            background: #ff4444;
+            box-shadow: 0 0 20px #ff4444;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Main Content */
+        .main-content {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        /* Map Container */
+        .map-container {
+            background: #151932;
+            border-radius: 15px;
+            border: 2px solid #2d3561;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        .map-canvas {
+            width: 100%;
+            height: 100%;
+            background: 
+                linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+
+        .map-overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(10, 14, 39, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid #00d4ff;
+            backdrop-filter: blur(10px);
+            min-width: 250px;
+        }
+
+        .route-info h3 {
+            color: #00d4ff;
+            font-size: 20px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .route-stat {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(136, 146, 176, 0.2);
+        }
+
+        .route-stat:last-child {
+            border-bottom: none;
+        }
+
+        .route-stat span:first-child {
+            color: #8892b0;
+            font-size: 14px;
+        }
+
+        .route-stat span:last-child {
+            color: white;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        /* Incident Panel */
+        .incident-panel {
+            background: #151932;
+            border-radius: 15px;
+            border: 2px solid #2d3561;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        .incident-card {
+            background: linear-gradient(135deg, #1a1f3a 0%, #2d3561 100%);
+            border-radius: 12px;
+            padding: 20px;
+            border-right: 4px solid #00d4ff;
+            animation: slideInRight 0.5s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        @keyframes slideInRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .incident-card.critical {
+            border-right-color: #ff4444;
+            box-shadow: 0 0 30px rgba(255, 68, 68, 0.4);
+        }
+
+        .incident-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 15px;
+        }
+
+        .incident-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+            margin-bottom: 8px;
+        }
+
+        .severity-badge {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .severity-badge.critical {
+            background: #ff4444;
+            color: white;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .incident-details {
+            color: #8892b0;
+            font-size: 14px;
+            line-height: 1.8;
+        }
+
+        .incident-details p {
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .incident-details strong {
+            color: #00d4ff;
+            min-width: 80px;
+        }
+
+        /* Weather Panel */
+        .weather-panel {
+            background: linear-gradient(135deg, #1a1f3a 0%, #2d3561 100%);
+            border-radius: 12px;
+            padding: 15px;
+            border: 1px solid #00d4ff;
+        }
+
+        .weather-panel h4 {
+            color: #00d4ff;
+            font-size: 16px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .weather-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .weather-item {
+            background: rgba(0, 212, 255, 0.1);
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .weather-item .value {
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .weather-item .label {
+            font-size: 11px;
+            color: #8892b0;
+            margin-top: 4px;
+        }
+
+        .wind-arrow {
+            display: inline-block;
+            transition: transform 0.3s;
+        }
+
+        /* Navigation Instructions */
+        .nav-instructions {
+            background: linear-gradient(135deg, #1a1f3a 0%, #2d3561 100%);
+            border-radius: 12px;
+            padding: 15px;
+        }
+
+        .nav-instructions h3 {
+            color: #00d4ff;
+            font-size: 18px;
+            margin-bottom: 12px;
+        }
+
+        .instruction-list {
+            list-style: none;
+            counter-reset: step;
+        }
+
+        .instruction-list li {
+            counter-increment: step;
+            margin-bottom: 12px;
+            padding-right: 40px;
+            position: relative;
+            color: #e6f1ff;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .instruction-list li::before {
+            content: counter(step);
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 28px;
+            height: 28px;
+            background: linear-gradient(135deg, #00d4ff, #0088cc);
+            color: #0a0e27;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 14px;
+            box-shadow: 0 4px 8px rgba(0, 212, 255, 0.4);
+        }
+
+        /* Footer */
+        .footer {
+            background: linear-gradient(135deg, #1a1f3a 0%, #2d3561 100%);
+            padding: 20px;
+            border-top: 3px solid #00d4ff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 -4px 20px rgba(0, 212, 255, 0.3);
+        }
+
+        .eta-display {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .eta-box {
+            background: rgba(0, 212, 255, 0.15);
+            padding: 12px 24px;
+            border-radius: 12px;
+            border: 2px solid #00d4ff;
+            text-align: center;
+        }
+
+        .eta-box span {
+            display: block;
+            color: #8892b0;
+            font-size: 12px;
+            margin-bottom: 4px;
+        }
+
+        .eta-box strong {
+            color: #00d4ff;
+            font-size: 26px;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+        }
+
+        button {
+            padding: 14px 28px;
+            border: none;
+            border-radius: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 15px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00d4ff, #0088cc);
+            color: #0a0e27;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 212, 255, 0.5);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #00ff88, #00cc66);
+            color: #0a0e27;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 255, 136, 0.5);
+        }
+
+        /* No Assignment */
+        .no-assignment {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #8892b0;
+            text-align: center;
+        }
+
+        .no-assignment-icon {
+            font-size: 120px;
+            margin-bottom: 24px;
+            opacity: 0.3;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .no-assignment h2 {
+            font-size: 28px;
+            margin-bottom: 12px;
+            color: #00d4ff;
+        }
+
+        /* Fire Risk Alert */
+        .fire-risk-alert {
+            background: rgba(255, 68, 68, 0.2);
+            border: 2px solid #ff4444;
+            border-radius: 12px;
+            padding: 15px;
+            margin-top: 15px;
+            animation: pulse-border 2s infinite;
+        }
+
+        @keyframes pulse-border {
+            0%, 100% { border-color: #ff4444; }
+            50% { border-color: #ff8888; }
+        }
+
+        .fire-risk-alert h4 {
+            color: #ff4444;
+            font-size: 16px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .fire-risk-alert p {
+            color: #ffcccc;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-content">
+                <div class="vehicle-info">
+                    <h1>🚑 <span id="vehicleName">جاري التحميل...</span></h1>
+                    <p id="vehicleType">مركبة الاستجابة للطوارئ</p>
+                </div>
+                <div class="connection-status">
+                    <div class="status-dot disconnected" id="statusDot"></div>
+                    <span id="connectionText">جاري الاتصال...</span>
+                </div>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <div class="map-container">
+                <canvas id="mapCanvas" class="map-canvas"></canvas>
+                <div class="map-overlay" id="routeOverlay" style="display: none;">
+                    <div class="route-info">
+                        <h3>🗺️ معلومات المسار</h3>
+                        <div class="route-stat">
+                            <span>المسافة:</span>
+                            <span id="routeDistance">0 كم</span>
+                        </div>
+                        <div class="route-stat">
+                            <span>الوقت المتوقع:</span>
+                            <span id="routeETA">0 دقيقة</span>
+                        </div>
+                        <div class="route-stat">
+                            <span>السرعة الحالية:</span>
+                            <span id="currentSpeed">0 كم/س</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="incident-panel" id="incidentPanel">
+                <div class="no-assignment">
+                    <div class="no-assignment-icon">📡</div>
+                    <h2>في انتظار التعيين</h2>
+                    <p>لا توجد مهمة محددة لهذه المركبة</p>
+                </div>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <div class="eta-display">
+                <div class="eta-box">
+                    <span>الوقت المتبقي</span>
+                    <strong id="footerETA">--:--</strong>
+                </div>
+                <div class="eta-box">
+                    <span>المسافة المتبقية</span>
+                    <strong id="footerDistance">-- كم</strong>
+                </div>
+            </div>
+            <div class="action-buttons">
+                <button class="btn-primary" id="btnStartRoute" style="display: none;">بدء الملاحة</button>
+                <button class="btn-success" id="btnComplete" style="display: none;">إكمال المهمة</button>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const WS_URL = 'ws://localhost:8000/ws';
+        const API_URL = 'http://localhost:8000/api';
+        
+        const urlParams = new URLSearchParams(window.location.search);
+        const vehicleId = urlParams.get('vehicle_id') || `vehicle_${Math.random().toString(36).substr(2, 9)}`;
+        
+        let ws = null;
+        let currentIncident = null;
+        let currentRoute = null;
+        let canvas, ctx;
+
+        window.onload = () => {
+            initCanvas();
+            connectWebSocket();
+            loadVehicleInfo();
+        };
+
+        function initCanvas() {
+            canvas = document.getElementById('mapCanvas');
+            ctx = canvas.getContext('2d');
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+        }
+
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            if (currentRoute) drawRoute();
+        }
+
+        function connectWebSocket() {
+            ws = new WebSocket(`${WS_URL}/vehicle/${vehicleId}`);
+            
+            ws.onopen = () => {
+                updateConnectionStatus(true);
+                console.log('متصل بغرفة التحكم');
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleMessage(data);
+            };
+
+            ws.onclose = () => {
+                updateConnectionStatus(false);
+                setTimeout(connectWebSocket, 3000);
+            };
+        }
+
+        function handleMessage(data) {
+            if (data.type === 'assignment' || data.type === 'current_assignment') {
+                receiveAssignment(data.incident);
+            } else if (data.type === 'route_update') {
+                updateRoute(data.route);
+            } else if (data.type === 'incident_cancelled') {
+                clearAssignment();
+            }
+        }
+
+        function updateConnectionStatus(connected) {
+            const dot = document.getElementById('statusDot');
+            const text = document.getElementById('connectionText');
+            
+            if (connected) {
+                dot.className = 'status-dot connected';
+                text.textContent = 'متصل بغرفة التحكم';
+            } else {
+                dot.className = 'status-dot disconnected';
+                text.textContent = 'غير متصل';
+            }
+        }
+
+        async function loadVehicleInfo() {
+            try {
+                const response = await fetch(`${API_URL}/vehicles/${vehicleId}`);
+                const vehicle = await response.json();
+                document.getElementById('vehicleName').textContent = vehicle.name;
+                document.getElementById('vehicleType').textContent = vehicle.type;
+            } catch (error) {
+                console.error('خطأ في تحميل معلومات المركبة:', error);
+            }
+        }
+
+        function receiveAssignment(incident) {
+            currentIncident = incident;
+            displayIncident(incident);
+            requestRoute(incident);
+            
+            document.getElementById('btnStartRoute').style.display = 'block';
+            document.getElementById('btnComplete').style.display = 'block';
+            
+            playNotificationSound();
+        }
+
+        function displayIncident(incident) {
+            const severityClass = incident.severity === 'critical' ? 'critical' : '';
+            const weather = incident.weather;
+            
+            let weatherHTML = '';
+            if (weather) {
+                const isHighRisk = weather.fire_risk.level === 'critical' || weather.fire_risk.level === 'high';
+                
+                weatherHTML = `
+                    <div class="weather-panel">
+                        <h4>🌤️ أحوال الطقس</h4>
+                        <div class="weather-grid">
+                            <div class="weather-item">
+                                <div class="value">🌡️ ${weather.temperature.value}°C</div>
+                                <div class="label">درجة الحرارة</div>
+                            </div>
+                            <div class="weather-item">
+                                <div class="value">
+                                    <span class="wind-arrow" style="transform: rotate(${weather.wind.direction.degrees}deg)">⬆️</span>
+                                    ${weather.wind.speed.value}
+                                </div>
+                                <div class="label">الرياح (${weather.wind.direction.text_ar})</div>
+                            </div>
+                            <div class="weather-item">
+                                <div class="value">💧 ${weather.humidity.value}%</div>
+                                <div class="label">الرطوبة</div>
+                            </div>
+                            <div class="weather-item">
+                                <div class="value">🔥 ${weather.fire_risk.index}</div>
+                                <div class="label">خطر الحريق</div>
+                            </div>
+                        </div>
+                        ${isHighRisk ? `
+                            <div class="fire-risk-alert">
+                                <h4>⚠️ ${weather.fire_risk.description}</h4>
+                                <p>${weather.wind.description}</p>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }
+            
+            const panel = document.getElementById('incidentPanel');
+            panel.innerHTML = `
+                <div class="incident-card ${severityClass}">
+                    <div class="incident-header">
+                        <div>
+                            <div class="incident-title">${incident.title}</div>
+                        </div>
+                        <span class="severity-badge ${incident.severity}">${getSeverityText(incident.severity)}</span>
+                    </div>
+                    <div class="incident-details">
+                        <p><strong>📋 الوصف:</strong> ${incident.description}</p>
+                        <p><strong>📍 الموقع:</strong> ${incident.location.address}</p>
+                        <p><strong>📞 التواصل:</strong> ${incident.reporter_contact}</p>
+                        <p><strong>👤 المبلّغ:</strong> ${incident.reporter_name}</p>
+                        <p><strong>🕐 الوقت:</strong> ${new Date(incident.created_at).toLocaleString('ar')}</p>
+                    </div>
+                </div>
+                
+                ${weatherHTML}
+                
+                <div class="nav-instructions">
+                    <h3>📍 تعليمات الملاحة</h3>
+                    <ol class="instruction-list" id="instructionsList">
+                        <li>جاري حساب المسار...</li>
+                    </ol>
+                </div>
+            `;
+        }
+
+        function getSeverityText(severity) {
+            const map = {
+                critical: 'حرج',
+                high: 'عالي',
+                medium: 'متوسط',
+                low: 'منخفض'
+            };
+            return map[severity] || severity;
+        }
+
+        async function requestRoute(incident) {
+            try {
+                const response = await fetch(`${API_URL}/route/calculate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        vehicle_id: vehicleId,
+                        destination: incident.location
+                    })
+                });
+                
+                const route = await response.json();
+                updateRoute(route);
+            } catch (error) {
+                console.error('خطأ في طلب المسار:', error);
+            }
+        }
+
+        function updateRoute(route) {
+            currentRoute = route;
+            
+            document.getElementById('routeOverlay').style.display = 'block';
+            document.getElementById('routeDistance').textContent = `${route.distance.toFixed(2)} كم`;
+            document.getElementById('routeETA').textContent = `${route.estimated_time} دقيقة`;
+            document.getElementById('footerETA').textContent = route.estimated_time + ' دقيقة';
+            document.getElementById('footerDistance').textContent = route.distance.toFixed(1) + ' كم';
+            
+            drawRoute();
+            updateInstructions(route.instructions);
+        }
+
+        function drawRoute() {
+            if (!currentRoute) return;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = '#00d4ff';
+            ctx.lineWidth = 5;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#00d4ff';
+            ctx.setLineDash([15, 10]);
+            
+            ctx.beginPath();
+            const points = currentRoute.path || [];
+            if (points.length > 0) {
+                const padding = 50;
+                const scaleX = (canvas.width - padding * 2) / (Math.max(...points.map(p => Math.abs(p.x))) * 2);
+                const scaleY = (canvas.height - padding * 2) / (Math.max(...points.map(p => Math.abs(p.y))) * 2);
+                const scale = Math.min(scaleX, scaleY);
+                
+                const offsetX = canvas.width / 2;
+                const offsetY = canvas.height / 2;
+                
+                ctx.moveTo(offsetX + points[0].x * scale, offsetY + points[0].y * scale);
+                for (let i = 1; i < points.length; i++) {
+                    ctx.lineTo(offsetX + points[i].x * scale, offsetY + points[i].y * scale);
+                }
+                ctx.stroke();
+                
+                // نقطة البداية
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = '#00ff88';
+                ctx.fillStyle = '#00ff88';
+                ctx.beginPath();
+                ctx.arc(offsetX + points[0].x * scale, offsetY + points[0].y * scale, 12, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // نقطة النهاية
+                ctx.shadowColor = '#ff4444';
+                ctx.fillStyle = '#ff4444';
+                ctx.beginPath();
+                ctx.arc(offsetX + points[points.length - 1].x * scale, offsetY + points[points.length - 1].y * scale, 12, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        function updateInstructions(instructions) {
+            const list = document.getElementById('instructionsList');
+            if (!list) return;
+            list.innerHTML = instructions.map(inst => `<li>${inst}</li>`).join('');
+        }
+
+        function clearAssignment() {
+            currentIncident = null;
+            currentRoute = null;
+            
+            document.getElementById('incidentPanel').innerHTML = `
+                <div class="no-assignment">
+                    <div class="no-assignment-icon">📡</div>
+                    <h2>في انتظار التعيين</h2>
+                    <p>لا توجد مهمة محددة لهذه المركبة</p>
+                </div>
+            `;
+            
+            document.getElementById('routeOverlay').style.display = 'none';
+            document.getElementById('btnStartRoute').style.display = 'none';
+            document.getElementById('btnComplete').style.display = 'none';
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function playNotificationSound() {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.frequency.value = 880;
+            oscillator.type = 'sine';
+            
+            gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+            
+            oscillator.start(audioCtx.currentTime);
+            oscillator.stop(audioCtx.currentTime + 0.5);
+        }
+
+        document.getElementById('btnStartRoute').addEventListener('click', () => {
+            alert('تم بدء الملاحة!');
+        });
+
+        document.getElementById('btnComplete').addEventListener('click', async () => {
+            if (confirm('هل تريد تحديد هذه المهمة كمكتملة؟')) {
+                try {
+                    await fetch(`${API_URL}/incidents/${currentIncident.id}/complete`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ vehicle_id: vehicleId })
+                    });
+                    clearAssignment();
+                    alert('تم إكمال المهمة بنجاح!');
+                } catch (error) {
+                    console.error('خطأ:', error);
+                }
+            }
+        });
+
+        setInterval(() => {
+            if (currentRoute) {
+                const speed = Math.floor(Math.random() * 40) + 40;
+                document.getElementById('currentSpeed').textContent = speed + ' كم/س';
+            }
+        }, 2000);
+    </script>
+</body>
+</html>
